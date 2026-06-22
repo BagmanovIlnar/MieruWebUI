@@ -5,6 +5,7 @@ import {
   createUser,
   deleteUser,
   exportMitaConfig,
+  exportUserClashConfig,
   fetchMitaStatus,
   fetchUser,
   fetchUsers,
@@ -106,6 +107,20 @@ async function downloadMitaJson() {
   }
 }
 
+async function downloadClashYaml(user: ProxyUser) {
+  try {
+    const { blob, filename } = await exportUserClashConfig(user.id)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+  } catch {
+    toast.error('Не удалось скачать YAML')
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -157,6 +172,7 @@ onMounted(load)
             <td class="px-4 py-3 text-right">
               <div class="flex justify-end gap-2">
                 <button class="text-emerald-400 hover:underline" @click="showQr(user)">QR</button>
+                <button class="hover:underline" @click="downloadClashYaml(user)">YAML</button>
                 <button class="hover:underline" @click="editingUser = user">Изменить</button>
                 <button class="text-red-400 hover:underline" @click="onDelete(user)">Удалить</button>
               </div>
@@ -199,7 +215,17 @@ onMounted(load)
         </div>
         <div class="grid gap-8 md:grid-cols-2">
           <QrDisplay label="Подключение (mierus://)" :value="qrUser.connection_link" />
-          <QrDisplay label="Подписка (URL)" :value="subscriptionUrl" />
+          <QrDisplay label="Подписка Clash/Mihomo (YAML)" :value="subscriptionUrl" />
+        </div>
+        <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-800 pt-4">
+          <a
+            :href="qrUser.clash_config_url"
+            class="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800"
+            @click.prevent="downloadClashYaml(qrUser)"
+          >
+            Скачать Clash YAML
+          </a>
+          <span class="text-xs text-slate-500">{{ qrUser.clash_config_url }}</span>
         </div>
       </div>
     </div>

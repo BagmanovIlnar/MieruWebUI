@@ -48,6 +48,7 @@ pub struct UserDetailResponse {
     pub user: ProxyUser,
     pub connection_link: String,
     pub subscription_url: String,
+    pub clash_config_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

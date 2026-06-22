@@ -16,6 +16,7 @@ use crate::models::{
         crate::routes::users::list_users,
         crate::routes::users::create_user,
         crate::routes::users::get_user,
+        crate::routes::users::export_user_clash,
         crate::routes::users::update_user,
         crate::routes::users::delete_user,
         crate::routes::settings::get_settings,

@@ -4,7 +4,7 @@ use axum::{
     response::IntoResponse,
 };
 
-use crate::mieru::build_simple_link;
+use crate::mieru::build_clash_subscription;
 use crate::models::{ProxyUser, ServerSettings};
 use crate::state::AppState;
 
@@ -12,7 +12,7 @@ use crate::state::AppState;
     get,
     path = "/api/subscribe/{token}",
     params(("token" = String, Path, description = "Subscription token")),
-    responses((status = 200, description = "Base64 subscription payload"))
+    responses((status = 200, description = "Clash/Mihomo YAML subscription"))
 )]
 pub async fn subscribe(
     State(state): State<AppState>,
@@ -36,15 +36,13 @@ pub async fn subscribe(
         .to_parsed()
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
-    let mut links = Vec::new();
-    for user in &users {
-        if let Ok(link) = build_simple_link(user, &parsed) {
-            links.push(link);
-        }
-    }
+    let payload = build_clash_subscription(&users, &parsed).map_err(|_| StatusCode::BAD_REQUEST)?;
 
-    let payload = links.join("\n");
-    let encoded = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, payload);
-
-    Ok(([(axum::http::header::CONTENT_TYPE, "text/plain")], encoded))
+    Ok((
+        [(
+            axum::http::header::CONTENT_TYPE,
+            "text/yaml; charset=utf-8",
+        )],
+        payload,
+    ))
 }

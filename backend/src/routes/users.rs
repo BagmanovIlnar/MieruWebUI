@@ -1,11 +1,12 @@
 use axum::{
     Json,
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, HeaderValue, StatusCode},
+    response::IntoResponse,
 };
 use sqlx::SqlitePool;
 
-use crate::mieru::build_simple_link;
+use crate::mieru::{build_clash_config_for_user, build_simple_link, clash_config_filename};
 use crate::mita::sync_to_mita;
 use crate::models::{
     CreateUserRequest, MitaSyncResult, ProxyUser, ServerSettings, UpdateUserRequest, UserDetailResponse,
@@ -130,12 +131,55 @@ pub async fn get_user(
         state.config.public_base_url.trim_end_matches('/'),
         state.config.subscription_token
     );
+    let clash_config_url = format!(
+        "{}/api/users/{}/clash.yaml",
+        state.config.public_base_url.trim_end_matches('/'),
+        user.id
+    );
 
     Ok(Json(UserDetailResponse {
         user,
         connection_link,
         subscription_url,
+        clash_config_url,
     }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/users/{id}/clash.yaml",
+    params(("id" = String, Path, description = "User ID")),
+    responses((status = 200, description = "Clash/Mihomo YAML config for user")),
+    security(("bearer_auth" = [])),
+    tag = "users"
+)]
+pub async fn export_user_clash(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<impl IntoResponse, StatusCode> {
+    let user: ProxyUser = sqlx::query_as("SELECT * FROM proxy_users WHERE id = ?")
+        .bind(&id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::NOT_FOUND)?;
+
+    let settings = fetch_settings_parsed(&state.pool).await?;
+    let yaml = build_clash_config_for_user(&user, &settings).map_err(|_| StatusCode::BAD_REQUEST)?;
+
+    let filename = clash_config_filename(&user.name);
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        axum::http::header::CONTENT_TYPE,
+        HeaderValue::from_static("text/yaml; charset=utf-8"),
+    );
+    headers.insert(
+        axum::http::header::CONTENT_DISPOSITION,
+        HeaderValue::from_str(&format!("attachment; filename=\"{filename}\""))
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+    );
+
+    Ok((headers, yaml))
 }
 
 #[utoipa::path(

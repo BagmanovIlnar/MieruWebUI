@@ -28,6 +28,7 @@ pub fn api_router(state: AppState) -> Router {
                 .put(users::update_user)
                 .delete(users::delete_user),
         )
+        .route("/users/{id}/clash.yaml", get(users::export_user_clash))
         .route("/settings", get(settings::get_settings).put(settings::update_settings))
         .route("/mita/status", get(mita::mita_status))
         .route("/mita/info", get(mita::mita_info))

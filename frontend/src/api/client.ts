@@ -120,3 +120,15 @@ export async function exportMitaConfig() {
   const { data } = await api.get('/mita/export', { responseType: 'blob' })
   return data as Blob
 }
+
+export async function exportUserClashConfig(userId: string) {
+  const { data, headers } = await api.get(`/users/${userId}/clash.yaml`, {
+    responseType: 'blob',
+  })
+
+  const disposition = headers['content-disposition'] as string | undefined
+  const match = disposition?.match(/filename="([^"]+)"/)
+  const filename = match?.[1] ?? 'mieru_clash.yaml'
+
+  return { blob: data as Blob, filename }
+}
