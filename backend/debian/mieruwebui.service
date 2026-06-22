@@ -1,0 +1,18 @@
+[Unit]
+Description=MieruWebUI — mieru proxy admin panel
+After=network.target mita.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=mieruwebui
+Group=mieruwebui
+WorkingDirectory=/opt/mieruwebui/backend
+EnvironmentFile=/opt/mieruwebui/.env
+ExecStart=/opt/mieruwebui/backend/mieru-webui
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

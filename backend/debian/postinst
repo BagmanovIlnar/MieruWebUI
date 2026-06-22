@@ -1,0 +1,91 @@
+#!/bin/sh
+set -e
+
+INSTALL_DIR="/opt/mieruwebui"
+SERVICE_USER="mieruwebui"
+
+rand_secret() {
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -hex 32
+  else
+    tr -dc 'A-Za-z0-9' </dev/urandom | head -c 48
+    echo
+  fi
+}
+
+detect_server_ip() {
+  hostname -I 2>/dev/null | awk '{print $1}' || echo "127.0.0.1"
+}
+
+create_service_user() {
+  if id "${SERVICE_USER}" >/dev/null 2>&1; then
+    return 0
+  fi
+  useradd --system --home "${INSTALL_DIR}" --shell /usr/sbin/nologin "${SERVICE_USER}"
+}
+
+add_mita_group() {
+  if getent group mita >/dev/null 2>&1; then
+    usermod -aG mita "${SERVICE_USER}" 2>/dev/null || true
+  fi
+}
+
+write_env_file() {
+  env_file="${INSTALL_DIR}/.env"
+  if [ -f "${env_file}" ]; then
+    return 0
+  fi
+
+  jwt_secret="$(rand_secret)"
+  subscription_token="$(rand_secret)"
+  admin_password="$(rand_secret | head -c 16)"
+  ip="$(detect_server_ip)"
+  public_url="http://${ip}:8080"
+
+  cat >"${env_file}" <<ENVEOF
+DATABASE_URL=sqlite:./data/mieru.db?mode=rwc
+BIND_ADDR=0.0.0.0:8080
+JWT_SECRET=${jwt_secret}
+JWT_EXPIRY_HOURS=24
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=${admin_password}
+SUBSCRIPTION_TOKEN=${subscription_token}
+PUBLIC_BASE_URL=${public_url}
+MITA_BIN_PATH=mita
+CORS_ORIGIN=${public_url}
+RUST_LOG=info
+ENVEOF
+
+  chmod 600 "${env_file}"
+
+  cat >"${INSTALL_DIR}/credentials.txt" <<CREDEOF
+MieruWebUI credentials (keep secret!)
+=====================================
+URL:      ${public_url}
+Username: admin
+Password: ${admin_password}
+
+Swagger:  ${public_url}/swagger
+CREDEOF
+  chmod 600 "${INSTALL_DIR}/credentials.txt"
+}
+
+set_permissions() {
+  mkdir -p "${INSTALL_DIR}/backend/data"
+  chown -R "${SERVICE_USER}:${SERVICE_USER}" "${INSTALL_DIR}"
+  chmod 755 "${INSTALL_DIR}/run.sh"
+  chmod 755 "${INSTALL_DIR}/backend/mieru-webui"
+}
+
+case "$1" in
+  configure)
+    create_service_user
+    add_mita_group
+    write_env_file
+    set_permissions
+    ;;
+esac
+
+#DEBHELPER#
+
+exit 0

@@ -2,6 +2,33 @@
 name = "mieru-webui"
 version = "0.1.0"
 edition = "2021"
+description = "Web admin panel for mieru proxy (mita)"
+homepage = "https://github.com/BagmanovIlnar/MieruWebUI"
+repository = "https://github.com/BagmanovIlnar/MieruWebUI"
+license = "MIT"
+
+[package.metadata.deb]
+name = "mieruwebui"
+maintainer = "MieruWebUI <noreply@localhost>"
+copyright = "2026, MieruWebUI contributors"
+depends = "ca-certificates, curl, systemd"
+section = "net"
+priority = "optional"
+extended-description = """\
+Web admin panel for managing mieru proxy users via mita CLI.
+Includes Vue frontend static files and a systemd service."""
+maintainer-scripts = "debian/"
+assets = [
+    ["target/release/mieru-webui", "opt/mieruwebui/backend/", "755"],
+    ["../frontend/dist/**/*", "opt/mieruwebui/frontend/dist/", "644"],
+    ["../.env.example", "opt/mieruwebui/.env.example", "644"],
+    ["debian/run.sh", "opt/mieruwebui/run.sh", "755"],
+]
+
+[package.metadata.deb.systemd-units]
+unit-name = "mieruwebui"
+enable = true
+start = true
 
 [dependencies]
 axum = { version = "0.8", features = ["macros"] }
