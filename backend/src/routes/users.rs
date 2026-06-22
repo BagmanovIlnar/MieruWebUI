@@ -136,6 +136,7 @@ pub async fn get_user(
         state.config.public_base_url.trim_end_matches('/'),
         user.id
     );
+    let clash_config_yaml = build_clash_config_for_user(&user, &settings).ok();
 
     Ok(Json(UserDetailResponse {
         user,
@@ -143,6 +144,7 @@ pub async fn get_user(
         sn_connection_link,
         subscription_url,
         clash_config_url,
+        clash_config_yaml,
     }))
 }
 

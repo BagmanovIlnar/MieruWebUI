@@ -52,6 +52,8 @@ pub struct UserDetailResponse {
     pub sn_connection_link: Option<String>,
     pub subscription_url: String,
     pub clash_config_url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clash_config_yaml: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

@@ -228,11 +228,13 @@ onMounted(load)
 
     <div
       v-if="detailLoading || detailUser"
-      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
       @click.self="closeUserInfo"
     >
-      <div class="my-8 w-full max-w-3xl rounded-2xl border border-slate-800 bg-slate-900 p-6">
-        <div class="mb-6 flex items-center justify-between gap-4">
+      <div
+        class="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900"
+      >
+        <div class="flex shrink-0 items-center justify-between gap-4 border-b border-slate-800 px-6 py-4">
           <h3 class="text-lg font-semibold">
             {{ detailUser ? detailUser.name : 'Загрузка...' }}
           </h3>
@@ -246,10 +248,11 @@ onMounted(load)
           </button>
         </div>
 
-        <div v-if="detailLoading" class="py-12 text-center text-slate-400">Загрузка...</div>
+        <div class="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          <div v-if="detailLoading" class="py-12 text-center text-slate-400">Загрузка...</div>
 
-        <template v-else-if="detailUser">
-          <dl class="mb-6 grid gap-3 rounded-xl border border-slate-800 bg-slate-950/50 p-4 text-sm sm:grid-cols-2">
+          <template v-else-if="detailUser">
+            <dl class="mb-6 grid gap-3 rounded-xl border border-slate-800 bg-slate-950/50 p-4 text-sm sm:grid-cols-2">
             <div>
               <dt class="text-slate-500">Логин</dt>
               <dd class="mt-1 font-medium">{{ detailUser.name }}</dd>
@@ -278,28 +281,43 @@ onMounted(load)
 
           <h4 class="mb-4 text-sm font-medium text-slate-300">QR-коды и ссылки</h4>
 
-          <div class="grid gap-6 md:grid-cols-2">
+          <div class="grid gap-8">
             <QrDisplay
-              v-if="detailUser.sn_connection_link"
-              label="Karing / NekoBox (sn://)"
-              :value="detailUser.sn_connection_link"
+              v-if="detailUser.clash_config_yaml"
+              label="Karing (Clash YAML)"
+              :value="detailUser.clash_config_yaml"
+              hide-value
             />
-            <QrDisplay label="Подписка Clash/Mihomo" :value="detailUser.subscription_url" />
+            <div v-if="detailUser.sn_connection_link || detailUser.connection_link" class="grid gap-6 md:grid-cols-2">
+              <QrDisplay
+                v-if="detailUser.sn_connection_link"
+                label="NekoBox (sn://)"
+                :value="detailUser.sn_connection_link"
+              />
+              <QrDisplay
+                v-if="detailUser.connection_link"
+                label="Exclave (mierus://)"
+                :value="detailUser.connection_link"
+              />
+            </div>
             <QrDisplay
-              v-if="detailUser.connection_link"
-              label="Exclave (mierus://)"
-              :value="detailUser.connection_link"
+              label="Подписка (все пользователи)"
+              :value="detailUser.subscription_url"
             />
           </div>
 
           <p
-            v-if="!detailUser.sn_connection_link && !detailUser.connection_link"
+            v-if="!detailUser.clash_config_yaml"
             class="mt-4 rounded-lg border border-amber-800/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-300"
           >
             Сначала укажите адрес сервера и порты в разделе «Настройки».
           </p>
 
           <div class="mt-6 space-y-2 border-t border-slate-800 pt-4 text-xs text-slate-500">
+            <p v-if="detailUser.clash_config_yaml" class="whitespace-pre-wrap break-all font-mono">
+              <span class="block text-slate-400">Clash YAML:</span>
+              {{ detailUser.clash_config_yaml }}
+            </p>
             <p v-if="detailUser.sn_connection_link" class="break-all">
               <span class="text-slate-400">sn://</span> {{ detailUser.sn_connection_link }}
             </p>
@@ -323,7 +341,8 @@ onMounted(load)
               Скачать Clash YAML
             </button>
           </div>
-        </template>
+          </template>
+        </div>
       </div>
     </div>
   </div>

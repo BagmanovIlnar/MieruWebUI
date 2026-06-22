@@ -48,6 +48,7 @@ export interface UserDetailResponse extends ProxyUser {
   sn_connection_link?: string | null
   subscription_url: string
   clash_config_url: string
+  clash_config_yaml?: string | null
 }
 
 export interface ServerSettings {
