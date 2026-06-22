@@ -1,6 +1,6 @@
 [package]
 name = "mieru-webui"
-version = "0.1.0"
+version = "0.1.2"
 edition = "2021"
 description = "Web admin panel for mieru proxy (mita)"
 homepage = "https://github.com/BagmanovIlnar/MieruWebUI"
