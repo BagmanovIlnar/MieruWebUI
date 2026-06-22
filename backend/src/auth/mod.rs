@@ -28,23 +28,40 @@ pub struct LoginResponse {
     pub expires_at: String,
 }
 
-pub async fn seed_admin(pool: &SqlitePool, username: &str, password: &str) -> anyhow::Result<()> {
-    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM admin_credentials")
-        .fetch_one(pool)
-        .await?;
+pub async fn sync_admin(pool: &SqlitePool, username: &str, password: &str) -> anyhow::Result<()> {
+    let existing: Option<(i64, String, String)> = sqlx::query_as(
+        "SELECT id, username, password_hash FROM admin_credentials ORDER BY id LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await?;
 
-    if count.0 > 0 {
-        return Ok(());
+    match existing {
+        None => {
+            let hash = hash_password(password)?;
+            sqlx::query("INSERT INTO admin_credentials (username, password_hash) VALUES (?, ?)")
+                .bind(username)
+                .bind(hash)
+                .execute(pool)
+                .await?;
+            tracing::info!("Admin user '{}' created from environment", username);
+        }
+        Some((id, stored_username, stored_hash)) => {
+            let password_matches = verify_password(password, &stored_hash).unwrap_or(false);
+            if stored_username == username && password_matches {
+                return Ok(());
+            }
+
+            let hash = hash_password(password)?;
+            sqlx::query("UPDATE admin_credentials SET username = ?, password_hash = ? WHERE id = ?")
+                .bind(username)
+                .bind(hash)
+                .bind(id)
+                .execute(pool)
+                .await?;
+            tracing::info!("Admin credentials synced from environment");
+        }
     }
 
-    let hash = hash_password(password)?;
-    sqlx::query("INSERT INTO admin_credentials (username, password_hash) VALUES (?, ?)")
-        .bind(username)
-        .bind(hash)
-        .execute(pool)
-        .await?;
-
-    tracing::info!("Admin user '{}' created from environment", username);
     Ok(())
 }
 

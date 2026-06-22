@@ -15,7 +15,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 
-use auth::seed_admin;
+use auth::sync_admin;
 use config::AppConfig;
 use openapi::ApiDoc;
 use routes::api_router;
@@ -31,7 +31,7 @@ async fn main() -> anyhow::Result<()> {
     let config = AppConfig::from_env()?;
     std::fs::create_dir_all(&config.data_dir)?;
     let pool = db::create_pool(&config.database_url).await?;
-    seed_admin(&pool, &config.admin_username, &config.admin_password).await?;
+    sync_admin(&pool, &config.admin_username, &config.admin_password).await?;
 
     let state = AppState {
         pool,
