@@ -36,7 +36,13 @@ jobs:
 
       - name: Build .deb package
         working-directory: backend
-        run: cargo deb --output ../dist/
+        env:
+          GIT_TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="${GIT_TAG#v}"
+          echo "Building mieruwebui ${VERSION} from tag ${GIT_TAG}"
+          cargo deb --output ../dist/ --deb-version "${VERSION}"
+          ls -la ../dist/
 
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
