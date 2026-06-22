@@ -1,0 +1,21 @@
+# Rust
+backend/target/
+backend/data/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Build output
+dist/
+
+# Env
+.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store

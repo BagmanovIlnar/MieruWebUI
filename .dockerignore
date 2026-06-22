@@ -1,0 +1,22 @@
+# Git
+.git
+.gitignore
+
+# Rust
+backend/target/
+backend/data/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Build / local
+dist/
+.env
+*.swp
+.idea/
+.vscode/
+
+# Docs / misc
+*.md
+!README.md

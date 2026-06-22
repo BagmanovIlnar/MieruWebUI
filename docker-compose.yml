@@ -1,0 +1,25 @@
+services:
+  mieruwebui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mieruwebui:latest
+    container_name: mieruwebui
+    restart: unless-stopped
+    ports:
+      - "${PUBLISH_PORT:-8080}:8080"
+    env_file:
+      - .env
+    environment:
+      BIND_ADDR: 0.0.0.0:8080
+      DATABASE_URL: sqlite:./data/mieru.db?mode=rwc
+      # UI и API с одного порта — CORS = публичный URL
+      CORS_ORIGIN: ${PUBLIC_BASE_URL:-http://localhost:8080}
+    volumes:
+      - mieru_data:/app/backend/data
+
+    # Синхронизация с mita на хосте — см. docker-compose.mita-host.yml
+
+volumes:
+  mieru_data:
+    driver: local

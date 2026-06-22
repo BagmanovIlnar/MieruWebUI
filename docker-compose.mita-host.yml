@@ -1,0 +1,15 @@
+# Дополнительный compose-файл: синхронизация с mita на хосте
+#
+# Запуск:
+#   docker compose -f docker-compose.yml -f docker-compose.mita-host.yml up -d
+#
+services:
+  mieruwebui:
+    volumes:
+      - mieru_data:/app/backend/data
+      - /usr/bin/mita:/usr/local/bin/mita:ro
+    environment:
+      MITA_BIN_PATH: /usr/local/bin/mita
+    # mita daemon на хосте; для apply/reload может понадобиться доступ к его конфигу
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
