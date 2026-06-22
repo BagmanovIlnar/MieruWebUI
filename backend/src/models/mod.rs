@@ -46,7 +46,10 @@ pub struct UserResponse {
 pub struct UserDetailResponse {
     #[serde(flatten)]
     pub user: ProxyUser,
-    pub connection_link: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub connection_link: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sn_connection_link: Option<String>,
     pub subscription_url: String,
     pub clash_config_url: String,
 }
@@ -171,9 +174,42 @@ pub fn now_rfc3339() -> String {
     Utc::now().to_rfc3339()
 }
 
+impl PortBinding {
+    pub fn normalized(&self) -> Self {
+        let port_range = self
+            .port_range
+            .as_ref()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty());
+
+        if port_range.is_some() {
+            Self {
+                port: None,
+                port_range,
+                protocol: self.protocol.clone(),
+            }
+        } else {
+            Self {
+                port: self.port,
+                port_range: None,
+                protocol: self.protocol.clone(),
+            }
+        }
+    }
+}
+
+pub fn normalize_port_bindings(bindings: Vec<PortBinding>) -> Vec<PortBinding> {
+    bindings
+        .into_iter()
+        .map(|binding| binding.normalized())
+        .filter(|binding| binding.port.is_some() || binding.port_range.is_some())
+        .collect()
+}
+
 impl ServerSettings {
     pub fn parse_bindings(&self) -> anyhow::Result<Vec<PortBinding>> {
-        Ok(serde_json::from_str(&self.port_bindings)?)
+        let bindings: Vec<PortBinding> = serde_json::from_str(&self.port_bindings)?;
+        Ok(normalize_port_bindings(bindings))
     }
 
     pub fn to_parsed(&self) -> anyhow::Result<ServerSettingsParsed> {
@@ -189,5 +225,31 @@ impl ServerSettings {
             last_mita_applied_at: self.last_mita_applied_at.clone(),
             last_mita_apply_status: self.last_mita_apply_status.clone(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_port_or_range_exclusively() {
+        let binding = PortBinding {
+            port: Some(444),
+            port_range: Some("".into()),
+            protocol: "TCP".into(),
+        };
+        let normalized = binding.normalized();
+        assert_eq!(normalized.port, Some(444));
+        assert!(normalized.port_range.is_none());
+
+        let range_binding = PortBinding {
+            port: Some(444),
+            port_range: Some("2012-2022".into()),
+            protocol: "TCP".into(),
+        };
+        let normalized_range = range_binding.normalized();
+        assert!(normalized_range.port.is_none());
+        assert_eq!(normalized_range.port_range.as_deref(), Some("2012-2022"));
     }
 }

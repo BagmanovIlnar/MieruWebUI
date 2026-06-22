@@ -98,7 +98,8 @@ export async function deleteUser(id: string) {
 
 export async function fetchSettings() {
   const { data } = await api.get<SettingsResponse>('/settings')
-  return data.settings
+  const { mita_sync: _mitaSync, ...settings } = data
+  return settings
 }
 
 export async function updateSettings(settings: Omit<ServerSettings, 'id' | 'last_mita_applied_at' | 'last_mita_apply_status'>) {

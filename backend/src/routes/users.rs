@@ -6,7 +6,7 @@ use axum::{
 };
 use sqlx::SqlitePool;
 
-use crate::mieru::{build_clash_config_for_user, build_simple_link, clash_config_filename};
+use crate::mieru::{build_clash_config_for_user, build_simple_link, build_sn_link, clash_config_filename};
 use crate::mita::sync_to_mita;
 use crate::models::{
     CreateUserRequest, MitaSyncResult, ProxyUser, ServerSettings, UpdateUserRequest, UserDetailResponse,
@@ -123,8 +123,8 @@ pub async fn get_user(
         .ok_or(StatusCode::NOT_FOUND)?;
 
     let settings = fetch_settings_parsed(&state.pool).await?;
-    let connection_link =
-        build_simple_link(&user, &settings).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let connection_link = build_simple_link(&user, &settings).ok();
+    let sn_connection_link = build_sn_link(&user, &settings).ok();
 
     let subscription_url = format!(
         "{}/api/subscribe/{}",
@@ -140,6 +140,7 @@ pub async fn get_user(
     Ok(Json(UserDetailResponse {
         user,
         connection_link,
+        sn_connection_link,
         subscription_url,
         clash_config_url,
     }))

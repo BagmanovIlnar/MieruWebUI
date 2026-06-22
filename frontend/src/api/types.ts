@@ -44,7 +44,8 @@ export interface UserResponse {
 }
 
 export interface UserDetailResponse extends ProxyUser {
-  connection_link: string
+  connection_link?: string | null
+  sn_connection_link?: string | null
   subscription_url: string
   clash_config_url: string
 }
@@ -62,8 +63,7 @@ export interface ServerSettings {
   last_mita_apply_status?: string | null
 }
 
-export interface SettingsResponse {
-  settings: ServerSettings
+export type SettingsResponse = ServerSettings & {
   mita_sync?: MitaSyncResult | null
 }
 

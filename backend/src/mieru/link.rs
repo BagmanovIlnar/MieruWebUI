@@ -1,29 +1,41 @@
 use crate::models::{PortBinding, ProxyUser, ServerSettingsParsed};
 
+use super::host::format_server_host;
+
 pub fn build_simple_link(user: &ProxyUser, settings: &ServerSettingsParsed) -> anyhow::Result<String> {
     if settings.server_address.is_empty() {
         anyhow::bail!("server address is not configured");
     }
+    if settings.port_bindings.is_empty() {
+        anyhow::bail!("port bindings are not configured");
+    }
 
     let username = urlencoding::encode(&user.name);
     let password = urlencoding::encode(&user.password);
-    let host = &settings.server_address;
+    let host = format_server_host(&settings.server_address);
 
-    let mut params = vec![
-        format!("profile={}", urlencoding::encode(&settings.profile_name)),
-        format!("mtu={}", settings.mtu),
-        format!(
-            "multiplexing={}",
-            urlencoding::encode(&settings.multiplexing)
-        ),
-        format!(
-            "handshake-mode={}",
-            urlencoding::encode(&settings.handshake_mode)
-        ),
-    ];
+    let mut params = Vec::new();
 
     for binding in &settings.port_bindings {
-        append_port_protocol(&mut params, binding);
+        append_port(params.as_mut(), binding);
+    }
+
+    params.push(format!("profile={}", urlencoding::encode(&settings.profile_name)));
+    params.push(format!("mtu={}", settings.mtu));
+    params.push(format!(
+        "multiplexing={}",
+        urlencoding::encode(&settings.multiplexing)
+    ));
+    params.push(format!(
+        "handshake-mode={}",
+        urlencoding::encode(&settings.handshake_mode)
+    ));
+
+    for binding in &settings.port_bindings {
+        params.push(format!(
+            "protocol={}",
+            urlencoding::encode(&binding.protocol)
+        ));
     }
 
     Ok(format!(
@@ -32,16 +44,12 @@ pub fn build_simple_link(user: &ProxyUser, settings: &ServerSettingsParsed) -> a
     ))
 }
 
-fn append_port_protocol(params: &mut Vec<String>, binding: &PortBinding) {
+fn append_port(params: &mut Vec<String>, binding: &PortBinding) {
     if let Some(port) = binding.port {
         params.push(format!("port={port}"));
     } else if let Some(range) = &binding.port_range {
         params.push(format!("port={}", urlencoding::encode(range)));
     }
-    params.push(format!(
-        "protocol={}",
-        urlencoding::encode(&binding.protocol)
-    ));
 }
 
 #[cfg(test)]
@@ -50,7 +58,7 @@ mod tests {
     use crate::models::{PortBinding, ProxyUser, ServerSettingsParsed};
 
     #[test]
-    fn builds_simple_link() {
+    fn builds_simple_link_with_official_param_order() {
         let user = ProxyUser {
             id: "1".into(),
             name: "testuser".into(),
@@ -80,7 +88,7 @@ mod tests {
 
         let link = build_simple_link(&user, &settings).unwrap();
         assert!(link.starts_with("mierus://testuser:secret@1.2.3.4?"));
-        assert!(link.contains("port=2027"));
-        assert!(link.contains("protocol=TCP"));
+        assert!(link.contains("port=2027&profile=default"));
+        assert!(link.ends_with("&protocol=TCP"));
     }
 }

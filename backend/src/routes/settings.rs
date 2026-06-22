@@ -39,8 +39,9 @@ pub async fn update_settings(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    let port_bindings_json = serde_json::to_string(&body.port_bindings)
-        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let port_bindings = crate::models::normalize_port_bindings(body.port_bindings);
+    let port_bindings_json =
+        serde_json::to_string(&port_bindings).map_err(|_| StatusCode::BAD_REQUEST)?;
 
     sqlx::query(
         "UPDATE server_settings SET server_address = ?, profile_name = ?, port_bindings = ?, mtu = ?, multiplexing = ?, handshake_mode = ?, logging_level = ? WHERE id = 1",

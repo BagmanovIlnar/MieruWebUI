@@ -22,8 +22,8 @@ const mitaStatus = ref<MitaStatusResponse | null>(null)
 const loading = ref(true)
 const showCreate = ref(false)
 const editingUser = ref<ProxyUser | null>(null)
-const qrUser = ref<UserDetailResponse | null>(null)
-const subscriptionUrl = ref('')
+const detailUser = ref<UserDetailResponse | null>(null)
+const detailLoading = ref(false)
 
 function notifyMitaSync(mitaSync?: { ok: boolean; error?: string | null }) {
   if (!mitaSync) return
@@ -77,20 +77,29 @@ async function onDelete(user: ProxyUser) {
   try {
     const result = await deleteUser(user.id)
     notifyMitaSync(result)
+    if (detailUser.value?.id === user.id) {
+      detailUser.value = null
+    }
     await load()
   } catch {
     toast.error('Ошибка удаления')
   }
 }
 
-async function showQr(user: ProxyUser) {
+async function openUserInfo(user: ProxyUser) {
+  detailLoading.value = true
+  detailUser.value = null
   try {
-    const detail = await fetchUser(user.id)
-    qrUser.value = detail
-    subscriptionUrl.value = detail.subscription_url
+    detailUser.value = await fetchUser(user.id)
   } catch {
-    toast.error('Не удалось загрузить QR')
+    toast.error('Не удалось загрузить информацию')
+  } finally {
+    detailLoading.value = false
   }
+}
+
+function closeUserInfo() {
+  detailUser.value = null
 }
 
 async function downloadMitaJson() {
@@ -107,7 +116,7 @@ async function downloadMitaJson() {
   }
 }
 
-async function downloadClashYaml(user: ProxyUser) {
+async function downloadClashYaml(user: Pick<ProxyUser, 'id'>) {
   try {
     const { blob, filename } = await exportUserClashConfig(user.id)
     const url = URL.createObjectURL(blob)
@@ -161,6 +170,7 @@ onMounted(load)
             <th class="px-4 py-3">Имя</th>
             <th class="px-4 py-3">Заметка</th>
             <th class="px-4 py-3">Создан</th>
+            <th class="px-4 py-3 text-center">Информация</th>
             <th class="px-4 py-3 text-right">Действия</th>
           </tr>
         </thead>
@@ -169,17 +179,30 @@ onMounted(load)
             <td class="px-4 py-3 font-medium">{{ user.name }}</td>
             <td class="px-4 py-3 text-slate-400">{{ user.note || '—' }}</td>
             <td class="px-4 py-3 text-slate-400">{{ user.created_at }}</td>
+            <td class="px-4 py-3 text-center">
+              <button
+                type="button"
+                class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 text-slate-300 transition hover:border-emerald-600 hover:bg-slate-800 hover:text-emerald-400"
+                title="Информация и QR-коды"
+                @click="openUserInfo(user)"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="h-4 w-4" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" />
+                  <path stroke="currentColor" stroke-linecap="round" stroke-width="2" d="M12 11v5" />
+                  <circle cx="12" cy="8" r="1" fill="currentColor" />
+                </svg>
+                <span class="sr-only">Информация</span>
+              </button>
+            </td>
             <td class="px-4 py-3 text-right">
               <div class="flex justify-end gap-2">
-                <button class="text-emerald-400 hover:underline" @click="showQr(user)">QR</button>
-                <button class="hover:underline" @click="downloadClashYaml(user)">YAML</button>
                 <button class="hover:underline" @click="editingUser = user">Изменить</button>
                 <button class="text-red-400 hover:underline" @click="onDelete(user)">Удалить</button>
               </div>
             </td>
           </tr>
           <tr v-if="users.length === 0">
-            <td class="px-4 py-8 text-center text-slate-500" colspan="4">
+            <td class="px-4 py-8 text-center text-slate-500" colspan="5">
               Пользователей пока нет
             </td>
           </tr>
@@ -204,29 +227,103 @@ onMounted(load)
     </div>
 
     <div
-      v-if="qrUser"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      @click.self="qrUser = null"
+      v-if="detailLoading || detailUser"
+      class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/60 p-4"
+      @click.self="closeUserInfo"
     >
-      <div class="w-full max-w-2xl rounded-2xl border border-slate-800 bg-slate-900 p-6">
-        <div class="mb-4 flex items-center justify-between">
-          <h3 class="text-lg font-semibold">QR — {{ qrUser.name }}</h3>
-          <button class="text-slate-400 hover:text-white" @click="qrUser = null">✕</button>
-        </div>
-        <div class="grid gap-8 md:grid-cols-2">
-          <QrDisplay label="Подключение (mierus://)" :value="qrUser.connection_link" />
-          <QrDisplay label="Подписка Clash/Mihomo (YAML)" :value="subscriptionUrl" />
-        </div>
-        <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-800 pt-4">
-          <a
-            :href="qrUser.clash_config_url"
-            class="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800"
-            @click.prevent="downloadClashYaml(qrUser)"
+      <div class="my-8 w-full max-w-3xl rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <div class="mb-6 flex items-center justify-between gap-4">
+          <h3 class="text-lg font-semibold">
+            {{ detailUser ? detailUser.name : 'Загрузка...' }}
+          </h3>
+          <button
+            type="button"
+            class="text-slate-400 hover:text-white"
+            aria-label="Закрыть"
+            @click="closeUserInfo"
           >
-            Скачать Clash YAML
-          </a>
-          <span class="text-xs text-slate-500">{{ qrUser.clash_config_url }}</span>
+            ✕
+          </button>
         </div>
+
+        <div v-if="detailLoading" class="py-12 text-center text-slate-400">Загрузка...</div>
+
+        <template v-else-if="detailUser">
+          <dl class="mb-6 grid gap-3 rounded-xl border border-slate-800 bg-slate-950/50 p-4 text-sm sm:grid-cols-2">
+            <div>
+              <dt class="text-slate-500">Логин</dt>
+              <dd class="mt-1 font-medium">{{ detailUser.name }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-500">Пароль</dt>
+              <dd class="mt-1 break-all font-mono text-slate-200">{{ detailUser.password }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-500">Заметка</dt>
+              <dd class="mt-1">{{ detailUser.note || '—' }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-500">ID</dt>
+              <dd class="mt-1 break-all font-mono text-xs text-slate-400">{{ detailUser.id }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-500">Создан</dt>
+              <dd class="mt-1">{{ detailUser.created_at }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-500">Обновлён</dt>
+              <dd class="mt-1">{{ detailUser.updated_at }}</dd>
+            </div>
+          </dl>
+
+          <h4 class="mb-4 text-sm font-medium text-slate-300">QR-коды и ссылки</h4>
+
+          <div class="grid gap-6 md:grid-cols-2">
+            <QrDisplay
+              v-if="detailUser.sn_connection_link"
+              label="Karing / NekoBox (sn://)"
+              :value="detailUser.sn_connection_link"
+            />
+            <QrDisplay label="Подписка Clash/Mihomo" :value="detailUser.subscription_url" />
+            <QrDisplay
+              v-if="detailUser.connection_link"
+              label="Exclave (mierus://)"
+              :value="detailUser.connection_link"
+            />
+          </div>
+
+          <p
+            v-if="!detailUser.sn_connection_link && !detailUser.connection_link"
+            class="mt-4 rounded-lg border border-amber-800/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-300"
+          >
+            Сначала укажите адрес сервера и порты в разделе «Настройки».
+          </p>
+
+          <div class="mt-6 space-y-2 border-t border-slate-800 pt-4 text-xs text-slate-500">
+            <p v-if="detailUser.sn_connection_link" class="break-all">
+              <span class="text-slate-400">sn://</span> {{ detailUser.sn_connection_link }}
+            </p>
+            <p v-if="detailUser.connection_link" class="break-all">
+              <span class="text-slate-400">mierus://</span> {{ detailUser.connection_link }}
+            </p>
+            <p class="break-all">
+              <span class="text-slate-400">Подписка:</span> {{ detailUser.subscription_url }}
+            </p>
+            <p class="break-all">
+              <span class="text-slate-400">YAML:</span> {{ detailUser.clash_config_url }}
+            </p>
+          </div>
+
+          <div class="mt-6 flex flex-wrap gap-3 border-t border-slate-800 pt-4">
+            <button
+              type="button"
+              class="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800"
+              @click="downloadClashYaml(detailUser)"
+            >
+              Скачать Clash YAML
+            </button>
+          </div>
+        </template>
       </div>
     </div>
   </div>

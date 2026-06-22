@@ -2,6 +2,8 @@ use serde::Serialize;
 
 use crate::models::{PortBinding, ProxyUser, ServerSettingsParsed};
 
+use super::host::format_server_host;
+
 #[derive(Debug, Serialize)]
 struct ClashConfig {
     proxies: Vec<ClashProxy>,
@@ -88,7 +90,7 @@ fn build_user_proxies(
             Ok(ClashProxy {
                 name,
                 proxy_type: "mieru".into(),
-                server: settings.server_address.clone(),
+                server: format_server_host(&settings.server_address),
                 port,
                 port_range,
                 transport: binding.protocol.clone(),

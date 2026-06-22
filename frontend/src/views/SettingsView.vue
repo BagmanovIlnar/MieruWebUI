@@ -26,6 +26,21 @@ function removePort(index: number) {
   form.port_bindings.splice(index, 1)
 }
 
+function normalizeBinding(binding: PortBinding): PortBinding {
+  const portRange = binding.portRange?.trim()
+  if (portRange) {
+    return { protocol: binding.protocol || 'TCP', portRange }
+  }
+  return {
+    protocol: binding.protocol || 'TCP',
+    port: binding.port,
+  }
+}
+
+function normalizeBindings(bindings: PortBinding[]) {
+  return bindings.map(normalizeBinding).filter((binding) => binding.port || binding.portRange)
+}
+
 async function load() {
   loading.value = true
   try {
@@ -37,7 +52,7 @@ async function load() {
     form.handshake_mode = settings.handshake_mode
     form.logging_level = settings.logging_level
     form.port_bindings = settings.port_bindings.length
-      ? [...settings.port_bindings]
+      ? normalizeBindings(settings.port_bindings)
       : [{ port: 2027, protocol: 'TCP' }]
   } catch {
     toast.error('Не удалось загрузить настройки')
@@ -52,7 +67,7 @@ async function onSave() {
     const result = await updateSettings({
       server_address: form.server_address,
       profile_name: form.profile_name,
-      port_bindings: form.port_bindings,
+      port_bindings: normalizeBindings(form.port_bindings),
       mtu: form.mtu,
       multiplexing: form.multiplexing,
       handshake_mode: form.handshake_mode,
